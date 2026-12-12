@@ -10,6 +10,14 @@ Open **Extensions → Install extension** in SillyTavern and enter `https://gith
 
 For a local install, extract the extension into `data/<user-handle>/extensions/starkit-message-recall/` or `public/scripts/extensions/third-party/starkit-message-recall/`. Choose one location. Check that `manifest.json` is directly inside the extension folder. No build or server plugin is needed.
 
+## On a phone
+
+Open **Extensions → Message Recall → Choose messages**. You can also change the search scope, placement, look and **Keep after sending** directly in the Extensions drawer.
+
+Tap a preview to select it. Tap its chevron to read the full message. The two-line limit only applies to the preview. Tap the selected count to review your quotes, then **Done** to return to chat. Turn on **Keep** to reuse them on future sends.
+
+<img src="docs/extensions.png" width="40%" alt="Message Recall in SillyTavern’s Extensions drawer"> <img src="docs/phone.png" width="40%" alt="Compact message picker with five previews on a phone">
+
 ## Send a quote
 
 1. Open **…** on any earlier user or character message and tap the **quote** icon. Tap again to deselect. You can also open **Message Recall** from the wand menu or press **Ctrl+Shift+M** to browse and search.
@@ -22,7 +30,7 @@ By default, one send uses the selection. **Keep after sending** reuses it with e
 
 - The empty search shows recent messages from the open chat. Open the sliders button to change filters. Choose **All related chats** and enter a phrase to search saved chats for the same character or group. Results are limited to 300 per search. Refresh clears the in-memory archive cache.
 - Search uses literal text with optional match-case and whole-word filters. Hidden and system messages are excluded unless you enable them. The extension reads the active swipe only.
-- **Follow Starkit** follows Search’s outside-panel look, then the shared Starkit style, with Space Age as the default. You can also choose Space Age, Cosmic Arcade or Classic independently. The bundled Righteous, Space Mono, Silkscreen and Space Grotesk fonts come from the Search repository under the [SIL Open Font License](fonts/OFL.txt).
+- **Follow Starkit** uses Search’s settings-panel look for the Extensions drawer and its outside-panel look for the picker. Each falls back to the shared Starkit style, then Space Age. You can also choose Space Age, Cosmic Arcade or Classic independently. The bundled Righteous, Space Mono, Silkscreen and Space Grotesk fonts come from the Search repository under the [SIL Open Font License](fonts/OFL.txt).
 
 ## What reaches the model
 

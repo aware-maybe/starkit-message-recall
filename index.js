@@ -2,12 +2,13 @@ import { attach, promptText, role, snapshot } from './recall.js';
 
 const ctx = () => SillyTavern.getContext();
 const LIMIT = 300;
+const compact = matchMedia('(max-width: 600px), (max-height: 560px)');
 const fileName = x => String(x ?? '').replace(/\.jsonl$/i, '');
 const currentFile = c => fileName(c.getCurrentChatId?.() ?? c.chatId);
 const identity = c => JSON.stringify([c.groupId ? 'group' : 'character', c.groupId || c.characters?.[c.characterId]?.avatar, currentFile(c)]);
 const hasChat = c => Boolean((c.groupId || c.characters?.[c.characterId]) && currentFile(c));
 const state = { owner: '', selected: new Map(), results: [], token: 0, cache: new Map(), timer: null, sent: null };
-let panel, menu, bar;
+let panel, menu, bar, settingsDrawer;
 const $ = id => panel.querySelector('#mr-' + id);
 
 function options() {
@@ -17,10 +18,16 @@ function options() {
 
 function theme() {
     const shared = ctx().extensionSettings.starkit;
-    const inherited = shared?.ships?.stps?.style ?? shared?.style;
+    const searchLook = shared?.ships?.stps;
+    const outside = searchLook?.style ?? shared?.style;
+    const inside = searchLook?.panelStyle ?? shared?.panelStyle ?? outside;
     const look = options().theme;
-    const value = !look || look === 'auto' ? inherited : look;
-    for (const el of [panel, bar]) el.dataset.theme = ['arcade', 'classic'].includes(value) ? value : 'space';
+    for (const el of [panel, bar, settingsDrawer]) {
+        if (!el) continue;
+        const inherited = el === settingsDrawer ? inside : outside;
+        const value = !look || look === 'auto' ? inherited : look;
+        el.dataset.theme = ['arcade', 'classic'].includes(value) ? value : 'space';
+    }
 }
 
 function elt(tag, cls, text) {
@@ -183,7 +190,7 @@ async function search() {
 
 function excerpt(row) {
     const e = elt('div', 'mr-snippet');
-    const a = Math.max(0, row.start - 65), b = Math.min(row.text.length, row.end + 155);
+    const a = Math.max(0, row.start - (compact.matches ? 24 : 65)), b = Math.min(row.text.length, row.end + 155);
     if (row.end) e.append((a ? '… ' : '') + row.text.slice(a, row.start), elt('mark', '', row.text.slice(row.start, row.end)));
     e.append(row.text.slice(row.end, b) + (b < row.text.length ? '…' : ''));
     return e;
@@ -225,7 +232,11 @@ function renderResults(status) {
         label.append(line, excerpt(row));
         const details = elt('details', 'mr-full');
         const source = row.live ? '' : ' · ' + row.file;
-        details.append(elt('summary', '', 'Full message' + source), elt('div', 'mr-fulltext', row.text));
+        const summary = elt('summary');
+        summary.append(elt('span', '', 'Full message' + source), elt('i', 'fa-solid fa-chevron-down'));
+        summary.setAttribute('aria-label', 'Full message' + source);
+        if (!row.live) label.append(elt('small', 'mr-source', row.file));
+        details.append(summary, elt('div', 'mr-fulltext', row.text));
         card.append(label, details);
         box.append(card);
     }
@@ -241,7 +252,7 @@ function renderSelection() {
     $('discard').disabled = !count;
     $('review').disabled = !count;
     if (!count) $('review').checked = false;
-    $('done').textContent = count ? 'Back to chat' : 'Done';
+    $('done').textContent = count && !compact.matches ? 'Back to chat' : 'Done';
     bar.hidden = !count;
     bar.querySelector('.mr-summary').textContent = count + (count === 1 ? ' quote' : ' quotes') + ($('keep').checked ? ' · every send' : ' · next send');
     menu.classList.toggle('mr-armed', count > 0);
@@ -286,13 +297,62 @@ function updateButtons() {
     }
 }
 
+// Mobile browsers can resize the visual viewport without changing 100dvh.
+function fitViewport() {
+    if (!panel.open) return;
+    const viewport = window.visualViewport;
+    panel.style.setProperty('--mr-height', (viewport?.height ?? innerHeight) + 'px');
+    panel.style.setProperty('--mr-offset', (viewport?.offsetTop ?? 0) + 'px');
+}
+
 function openPanel() {
     syncOwner();
     theme();
     renderSelection();
+    const touch = compact.matches || matchMedia('(pointer: coarse)').matches;
+    $('query').autofocus = !touch;
     if (!panel.open) panel.showModal();
+    fitViewport();
     search();
-    $('query').focus();
+    if (!touch) $('query').focus();
+}
+
+const preferenceIds = ['scope', 'depth', 'theme', 'keep'];
+
+function addSettingsDrawer() {
+    const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
+    if (!host) return;
+    settingsDrawer = elt('div', 'extension_container mr-theme');
+    settingsDrawer.id = 'mr-settings';
+    settingsDrawer.innerHTML = `
+        <div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <b>Message Recall</b>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <div class="mr-preferences">
+                    <button type="button" id="mr-launch"><i class="fa-solid fa-quote-left"></i> Choose messages</button>
+                </div>
+            </div>
+        </div>`;
+    const body = settingsDrawer.querySelector('.mr-preferences');
+    body.querySelector('#mr-launch').onclick = openPanel;
+    // Reuse the same labels and option lists as the main panel.
+    for (const id of preferenceIds) {
+        const label = $(id).closest('label').cloneNode(true);
+        const control = label.querySelector('select, input');
+        control.id = 'mr-setting-' + id;
+        const property = id === 'keep' ? 'checked' : 'value';
+        control[property] = $(id)[property];
+        control.onchange = () => {
+            $(id)[property] = control[property];
+            $(id).dispatchEvent(new Event('change'));
+        };
+        $(id).addEventListener('change', () => { control[property] = $(id)[property]; });
+        body.append(label);
+    }
+    host.append(settingsDrawer);
 }
 
 function init() {
@@ -308,7 +368,7 @@ function init() {
             <button id="mr-close" class="mr-icon" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
         </header>
         <div class="mr-row">
-            <input id="mr-query" type="search" placeholder="Search messages…" aria-label="Search messages" autofocus>
+            <input id="mr-query" type="search" placeholder="Search messages…" aria-label="Search messages">
             <button id="mr-options" class="mr-icon" aria-label="Search and send options" aria-controls="mr-filters" aria-expanded="false" title="Search and send options"><i class="fa-solid fa-sliders"></i></button>
             <button id="mr-refresh" class="mr-icon" title="Refresh saved chats" aria-label="Refresh saved chats"><i class="fa-solid fa-rotate"></i></button>
         </div>
@@ -334,7 +394,7 @@ function init() {
         </div>
         <div id="mr-results"></div>
         <section class="mr-selection">
-            <div class="mr-row">
+            <div class="mr-row mr-totals">
                 <label class="mr-review"><input type="checkbox" id="mr-review"><i class="fa-solid fa-chevron-right"></i><strong id="mr-selected"></strong></label>
                 <span id="mr-tokens"></span><button id="mr-discard">Clear</button>
             </div>
@@ -342,18 +402,27 @@ function init() {
                 <div id="mr-tray"></div>
                 <details><summary>Preview outgoing context</summary><pre id="mr-preview"></pre></details>
             </div>
-            <div class="mr-row">
-                <label title="Reuse the selected messages on future sends in this chat"><input type="checkbox" id="mr-keep">Keep after sending</label>
+            <div class="mr-row mr-actions">
+                <label title="Reuse the selected messages on future sends in this chat"><input type="checkbox" id="mr-keep" aria-label="Keep after sending"><span>Keep<span class="mr-keep-text"> after sending</span></span></label>
                 <button id="mr-done"></button>
             </div>
         </section>`;
     document.body.append(panel);
+    compact.addEventListener('change', () => {
+        if (panel.open) renderSelection();
+    });
+    window.visualViewport?.addEventListener('resize', fitViewport);
+    window.visualViewport?.addEventListener('scroll', fitViewport);
     const saved = options();
     $('theme').value = saved.theme || 'auto';
     $('scope').value = saved.scope || 'current';
     $('depth').value = saved.placement ?? (saved.depth > 0 ? String(saved.depth) : 'with');
     $('keep').checked = !!saved.keep;
+    $('review').onchange = () => {
+        if (compact.matches && $('review').checked && !$('filters').hidden) $('options').click();
+    };
     $('options').onclick = () => {
+        if (compact.matches && $('filters').hidden) $('review').checked = false;
         $('filters').hidden = !$('filters').hidden;
         $('options').setAttribute('aria-expanded', String(!$('filters').hidden));
     };
@@ -368,15 +437,16 @@ function init() {
     };
     $('query').oninput = schedule;
     for (const id of ['case', 'whole', 'user', 'character', 'system']) $(id).onchange = schedule;
-    for (const id of ['theme', 'depth', 'keep', 'scope']) {
+    for (const id of preferenceIds) {
         $(id).onchange = () => {
             Object.assign(options(), { theme: $('theme').value, placement: $('depth').value, scope: $('scope').value, keep: $('keep').checked });
             ctx().saveSettingsDebounced();
             theme();
             renderSelection();
-            if (id === 'scope') schedule();
+            if (id === 'scope' && panel.open) schedule();
         };
     }
+    addSettingsDrawer();
     $('refresh').onclick = () => { state.cache.clear(); search(); };
     $('all').onclick = () => toggle(state.results, true);
     $('discard').onclick = () => { state.selected.clear(); renderSelection(); };
@@ -393,7 +463,10 @@ function init() {
     bar.hidden = true;
     bar.innerHTML = '<button class="mr-open"><i class="fa-solid fa-quote-left"></i> <span class="mr-summary"></span></button><button class="mr-reset" aria-label="Clear recalled messages" title="Clear recalled messages"><i class="fa-solid fa-xmark"></i></button>';
     document.getElementById('send_form')?.prepend(bar);
-    bar.querySelector('.mr-open').onclick = () => { openPanel(); $('review').checked = true; };
+    bar.querySelector('.mr-open').onclick = () => {
+        openPanel();
+        if (!$('review').checked) $('review').click();
+    };
     bar.querySelector('.mr-reset').onclick = $('discard').onclick;
 
     document.addEventListener('starkit:look', theme);
