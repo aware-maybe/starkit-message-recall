@@ -1,36 +1,37 @@
 # Message Recall for SillyTavern
 
-A standalone, client-side extension for manually bringing past messages into the next model prompt without posting duplicate chat messages or editing history. Visual inspiration: [aware-maybe/Sillytavern-search](https://github.com/aware-maybe/Sillytavern-search). This is an independent implementation, not a fork or an official Starkit release.
+Pick earlier messages and send them to the model with your next message. Your saved chat shows only what you typed. Message Recall works independently and matches [SillyTavern Search](https://github.com/aware-maybe/Sillytavern-search).
 
-## Install locally
+<img src="docs/space-age.png" width="50%" alt="Space Age panel with two messages selected"> <img src="docs/cosmic-arcade.png" width="31%" alt="Cosmic Arcade on mobile with search and placement options open">
 
-1. Extract the ZIP into your SillyTavern installation's `public/scripts/extensions/third-party/` directory. The resulting path should be `public/scripts/extensions/third-party/ST-Message-Recall/manifest.json` (no additional nested folder).
-2. Restart SillyTavern or refresh its page. If your installation uses per-user extensions, put the folder in `data/<user-handle>/extensions/` instead (for example `data/default-user/extensions/`). Use one installation location, not both.
-3. Check Extensions > Manage extensions to ensure Message Recall is enabled.
-4. Open a character or group chat. Click the magic wand menu and choose **Message Recall**, or press **Ctrl+Shift+M**. On installations where the wand menu is not present at startup, a small fallback button is added to the page.
+## Install
 
-## Install from GitHub
+Open **Extensions → Install extension** in SillyTavern and enter `https://github.com/aware-maybe/starkit-message-recall.git`. To install the version in a pull request, enter its branch name in **Branch or tag name**. Refresh the page after installing.
 
-Open SillyTavern's Extensions > Install extension, paste `https://github.com/aware-maybe/starkit-message-recall.git`, and install. Refresh SillyTavern if necessary. No additional dependencies or server plugins are required.
+For a local install, extract the extension into `data/<user-handle>/extensions/starkit-message-recall/` or `public/scripts/extensions/third-party/starkit-message-recall/`. Choose one location. Check that `manifest.json` is directly inside the extension folder. No build or server plugin is needed.
 
-## Use
+## Send a quote
 
-- Type a word or phrase. The panel searches the current chat by default. Change Scope to search all saved chats for the current character or group. Search is literal, case-insensitive by default; match-case and whole-word filters are available.
-- Check individual results or choose Select results. Expand Full message to read each original message. Change your query as often as you want: selected messages remain in the tray until removed or the chat changes. System/hidden messages are excluded by default; alternate swipes are not searched.
-- Expand Selected messages to remove individual selections. Preview outgoing context shows the exact injection string before SillyTavern's own prompt processing. The token figure is an approximate character-count estimate, not a tokenizer measurement.
-- Choose an injection depth (0 is nearest the end of chat context). Click **Send with next reply** to arm the selected excerpts. Then send your usual chat message, regenerate, or continue normally. Arming alone does not generate a reply.
-- By default the injection is cleared when the next ordinary generation ends, including a stopped generation; in a group chat this can mean the first member's response. Enable Keep armed until cleared if you want the same context for multiple replies, including a group turn. Quiet and impersonation requests are excluded. If generation never starts or never reports completion, use Clear armed context manually.
-- Clear selection only clears the draft tray; Clear armed context removes an already-applied prompt. Changing the selection does not change the armed snapshot until you click Send with next reply again. The tray and armed prompt are cleared when switching chats or reloading the page. No selections are saved to disk by this extension.
-- Use Look to choose Space Age, Cosmic Arcade, or Classic. Follow Starkit (default) reads the reference extension's theme classes or shared Starkit style when available. Font faces are reused if installed by another Starkit extension; otherwise system font fallbacks are used. No fonts are bundled. The reference extension is not required.
+1. Open **…** on any earlier user or character message and tap the **quote** icon. Tap again to deselect. You can also open **Message Recall** from the wand menu or press **Ctrl+Shift+M** to browse and search.
+2. Check the count above the composer. Tap it to review the selected messages, remove individual quotes or **Preview outgoing context**. Selection changes take effect immediately. Closing the panel keeps the selection.
+3. Type your new message and send it normally. The default **With my message** placement puts the full quotes before your new text inside the same outgoing user message. Quotes are grouped by source chat and ordered by message number.
 
-## Technical details and limits
+By default, one send uses the selection. **Keep after sending** reuses it with each new message in this chat. The **×** above the composer clears it. Switching chats or reloading clears all selections. Edits, swipes and deletions that invalidate a selected message in the current chat remove it from the selection.
 
-Uses `SillyTavern.getContext()`, `setExtensionPrompt()` with in-chat positioning (1), default system role, and world-info scanning disabled. The injection is a block of historical quotations with source chat, message index, speaker, role and full text serialized as JSON lines. It is not a reconstruction of original API message roles, and the model may interpret it differently. The selected texts are snapshots, so later edits to source messages do not update an already selected excerpt automatically. Deselect and reselect for a fresh copy. Excerpts are sorted by source filename and message index. The original chat data is not written or modified. The outgoing context follows SillyTavern's standard prompt processing and context budget; large selections can be truncated or leave less room for normal chat history. Existing messages still inside the context may appear twice. The extension warns before arming over 24,000 characters but does not enforce a model-specific token budget.
+## Search and appearance
 
-Saved-chat search uses SillyTavern's authenticated local chat endpoints, caching loaded archives in memory for the current chat. Refresh clears the cache. There is a 300-result limit per search; narrow the query to find additional results. Searches do not span unrelated characters or groups. No external service is called by the extension; selected text is sent to your chosen model provider as part of ordinary prompt generation.
+- The empty search shows recent messages from the open chat. Open the sliders button to change filters. Choose **All related chats** and enter a phrase to search saved chats for the same character or group. Results are limited to 300 per search. Refresh clears the in-memory archive cache.
+- Search uses literal text with optional match-case and whole-word filters. Hidden and system messages are excluded unless you enable them. The extension reads the active swipe only.
+- **Follow Starkit** follows Search’s outside-panel look, then the shared Starkit style, with Space Age as the default. You can also choose Space Age, Cosmic Arcade or Classic independently. The bundled Righteous, Space Mono, Silkscreen and Space Grotesk fonts come from the Search repository under the [SIL Open Font License](fonts/OFL.txt).
 
-## Validation
+## What reaches the model
 
-JavaScript syntax checked with Node. Tested in Chromium with mocked SillyTavern context, events and chat endpoints: current and saved chat searches, whole-word filtering, selected full text, injection depth, clearing after generation, persistent mode, quiet generation exclusion, chat switching, and theme switching at mobile viewport size. A real SillyTavern server and model were not available for end-to-end testing. API/version differences are possible. To confirm prompt delivery on your installation, use SillyTavern's Prompt Inspector or the prompt display for a generated message and search for `Recalled conversation excerpts`.
+The extension uses SillyTavern’s generation interceptor to modify the working copy of the chat. Each quote includes the source chat filename, message number, speaker, role and full text. For a separate user-role block, choose a depth in the sliders menu. Depth 0 puts it after the latest message, depth 1 just before it.
 
-References: [SillyTavern UI extension docs](https://docs.sillytavern.app/for-contributors/writing-extensions/), [SillyTavern context API](https://github.com/SillyTavern/SillyTavern/blob/release/public/scripts/st-context.js), [SillyTavern Search reference](https://github.com/aware-maybe/Sillytavern-search).
+The selection is consumed when SillyTavern builds the request, even if generation later fails or stops. Quiet requests, impersonation, swipes, retries and previews without a new user message do not consume it. In groups, the first reply generated with the new user message receives the quotes.
+
+Selected text goes to your configured provider with the rest of your prompt. SillyTavern’s prompt processing, world info and context limits still apply. Recent quotes may also appear in normal chat history. The token count is an estimate based on character count. The extension asks for confirmation above 24,000 characters.
+
+## Verification
+
+Run `node tests/recall.test.mjs` with Node 22.7 or newer. The tests cover ordering, quote contents, history isolation and depth placement. To verify delivery in SillyTavern, inspect the generated reply’s prompt and look for `Recalled conversation excerpts`. With **Keep after sending** off, the next ordinary send should omit that block.
