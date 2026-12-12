@@ -5,7 +5,9 @@
   "optional": [],
   "js": "index.js",
   "css": "style.css",
-  "author": "Message Recall",
-  "version": "1.0.0",
+  "generate_interceptor": "starkitMessageRecall",
+  "author": "aware-maybe",
+  "version": "1.2.0",
+  "homePage": "https://github.com/aware-maybe/starkit-message-recall",
   "auto_update": false
 }
